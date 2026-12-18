@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidContract(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'contractType', 'language', 'status',
+          'jurisdiction', 'effectiveDate', 'partyAName', 'partyARole',
+          'partyAAddress', 'partyBName', 'partyBRole', 'partyBAddress',
+          'contractValue', 'preamble', 'clauses', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'contractType', 'language', 'status',
+          'jurisdiction', 'effectiveDate', 'partyAName', 'partyARole',
+          'partyAAddress', 'partyBName', 'partyBRole', 'partyBAddress',
+          'contractValue', 'preamble', 'clauses', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.contractType is string && data.contractType in ['MSA', 'NDA', 'Employment', 'Partnership', 'SaaS', 'Vendor', 'IPAssignment', 'Custom']
+        && data.language is string && data.language in ['id', 'en']
+        && data.status is string && data.status in ['draft', 'review', 'finalized']
+        && data.jurisdiction is string && data.jurisdiction.size() <= 120
+        && data.effectiveDate is string && data.effectiveDate.size() <= 40
+        && data.partyAName is string && data.partyAName.size() <= 160
+        && data.partyARole is string && data.partyARole.size() <= 80
+        && data.partyAAddress is string && data.partyAAddress.size() <= 300
+        && data.partyBName is string && data.partyBName.size() <= 160
+        && data.partyBRole is string && data.partyBRole.size() <= 80
+        && data.partyBAddress is string && data.partyBAddress.size() <= 300
+        && data.contractValue is string && data.contractValue.size() <= 80
+        && data.preamble is string && data.preamble.size() <= 3000
+        && data.clauses is list && data.clauses.size() <= 35
+        && (
+          data.clauses.size() == 0 || (
+            data.clauses[0] is map
+            && data.clauses[0].keys().hasAll(['id', 'title', 'content'])
+            && data.clauses[0].keys().hasOnly(['id', 'title', 'content', 'category'])
+            && data.clauses[0].id is string && data.clauses[0].id.size() >= 1 && data.clauses[0].id.size() <= 64
+            && data.clauses[0].title is string && data.clauses[0].title.size() >= 1 && data.clauses[0].title.size() <= 200
+            && data.clauses[0].content is string && data.clauses[0].content.size() <= 8000
+            && (!('category' in data.clauses[0]) || (data.clauses[0].category is string && data.clauses[0].category.size() <= 60))
+          )
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedClause(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'language', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'language', 'content', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.language is string && data.language in ['id', 'en']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /contracts/{contractId} {
+      allow get: if isSignedIn()
+        && isValidId(contractId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(contractId)
+        && isValidContract(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(contractId)
+        && isValidContract(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status != 'finalized'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'contractType', 'language', 'status', 'jurisdiction',
+              'effectiveDate', 'partyAName', 'partyARole', 'partyAAddress',
+              'partyBName', 'partyBRole', 'partyBAddress', 'contractValue',
+              'preamble', 'clauses', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'finalized'
+            && incoming().status == 'draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(contractId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /savedClauses/{clauseId} {
+      allow get: if isSignedIn()
+        && isValidId(clauseId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(clauseId)
+        && isValidSavedClause(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(clauseId)
+        && isValidSavedClause(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'language', 'content', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isValidId(clauseId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

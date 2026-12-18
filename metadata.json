@@ -1,0 +1,6 @@
+{
+  "name": "AktaForge",
+  "description": "AI Business Contract Builder for drafting, analyzing, and managing commercial agreements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

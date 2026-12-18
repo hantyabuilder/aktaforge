@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "Contract": {
+      "title": "Contract",
+      "description": "A structured business contract document owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns this contract.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Formal title of the business contract.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "contractType": {
+          "type": "string",
+          "description": "Category of business agreement.",
+          "enum": ["MSA", "NDA", "Employment", "Partnership", "SaaS", "Vendor", "IPAssignment", "Custom"],
+          "maxLength": 40
+        },
+        "language": {
+          "type": "string",
+          "description": "Document language code.",
+          "enum": ["id", "en"],
+          "maxLength": 5
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow lifecycle state of the contract.",
+          "enum": ["draft", "review", "finalized"],
+          "maxLength": 20
+        },
+        "jurisdiction": {
+          "type": "string",
+          "description": "Governing law and legal jurisdiction.",
+          "maxLength": 120
+        },
+        "effectiveDate": {
+          "type": "string",
+          "description": "Contract effective date string (ISO YYYY-MM-DD).",
+          "maxLength": 40
+        },
+        "partyAName": {
+          "type": "string",
+          "description": "Legal name of the first party.",
+          "maxLength": 160
+        },
+        "partyARole": {
+          "type": "string",
+          "description": "Contractual role label for Party A.",
+          "maxLength": 80
+        },
+        "partyAAddress": {
+          "type": "string",
+          "description": "Registered address of Party A.",
+          "maxLength": 300
+        },
+        "partyBName": {
+          "type": "string",
+          "description": "Legal name of the counterparty.",
+          "maxLength": 160
+        },
+        "partyBRole": {
+          "type": "string",
+          "description": "Contractual role label for Party B.",
+          "maxLength": 80
+        },
+        "partyBAddress": {
+          "type": "string",
+          "description": "Registered address of Party B.",
+          "maxLength": 300
+        },
+        "contractValue": {
+          "type": "string",
+          "description": "Commercial contract value or compensation summary.",
+          "maxLength": 80
+        },
+        "preamble": {
+          "type": "string",
+          "description": "Opening recitals and preamble text.",
+          "maxLength": 3000
+        },
+        "clauses": {
+          "type": "array",
+          "description": "Ordered list of structured contract clauses (bounded to max 35 clauses)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the contract was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest contract update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "contractType",
+        "language",
+        "status",
+        "jurisdiction",
+        "effectiveDate",
+        "partyAName",
+        "partyARole",
+        "partyAAddress",
+        "partyBName",
+        "partyBRole",
+        "partyBAddress",
+        "contractValue",
+        "preamble",
+        "clauses",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedClause": {
+      "title": "SavedClause",
+      "description": "A reusable legal clause saved to the user's personal clause library.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who created the clause.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the reusable clause.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Legal category of the clause.",
+          "maxLength": 60
+        },
+        "language": {
+          "type": "string",
+          "description": "Language of the clause text.",
+          "enum": ["id", "en"],
+          "maxLength": 5
+        },
+        "content": {
+          "type": "string",
+          "description": "Full clause body text.",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the clause was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest clause update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "language",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/contracts/{contractId}": {
+      "schema": {
+        "$ref": "#/entities/Contract"
+      },
+      "description": "Private user-owned business contracts."
+    },
+    "/savedClauses/{clauseId}": {
+      "schema": {
+        "$ref": "#/entities/SavedClause"
+      },
+      "description": "Private user-owned reusable legal clauses."
+    }
+  }
+}
